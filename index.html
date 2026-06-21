@@ -1,0 +1,502 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F1;
+    --ink:#1E2A21;
+    --ink-soft:#5A675E;
+    --green-deep:#2F4A38;
+    --green:#5C7A5E;
+    --line:#C7D0BA;
+    --line-strong:#B2BCA2;
+    --accent:#C68B3C;
+    --card:#FFFFFF;
+    --today-tint:#FBF6E9;
+    --shadow:0 1px 2px rgba(31,42,33,.06),0 8px 24px rgba(31,42,33,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:'Inter',system-ui,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    padding:22px 22px 40px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+
+  /* ---- header ---- */
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .sprig{flex:none;color:var(--green)}
+  #title{
+    font-family:'Fraunces',serif;font-weight:600;font-size:30px;line-height:1.05;
+    color:var(--green-deep);background:transparent;border:none;outline:none;
+    padding:2px 4px;margin:-2px -4px;border-radius:6px;width:min(56vw,420px);letter-spacing:-.01em;
+  }
+  #title:hover{background:rgba(92,122,94,.08)}
+  #title:focus{background:#fff;box-shadow:0 0 0 2px var(--green)}
+  .tagline{font-size:12.5px;color:var(--ink-soft);margin-top:3px;padding-left:4px}
+
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .weeknav{display:flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:4px}
+  .weeknav .range{font-family:'Fraunces',serif;font-weight:500;font-size:15px;padding:0 12px;min-width:160px;text-align:center;color:var(--ink)}
+  .icon{width:34px;height:34px;border:none;background:transparent;border-radius:8px;cursor:pointer;color:var(--green-deep);font-size:17px;display:grid;place-items:center}
+  .icon:hover{background:rgba(92,122,94,.12)}
+  .today-btn{border:1px solid var(--line-strong);background:#fff;border-radius:10px;padding:9px 15px;font:inherit;font-size:13.5px;font-weight:500;color:var(--green-deep);cursor:pointer}
+  .today-btn:hover{border-color:var(--green);background:rgba(92,122,94,.06)}
+  .summary{font-size:13px;color:var(--ink-soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;white-space:nowrap}
+  .summary b{color:var(--green-deep);font-weight:600}
+
+  /* ---- board ---- */
+  .board{overflow-x:auto;border:1px solid var(--line-strong);border-radius:16px;background:#fff;box-shadow:var(--shadow)}
+  .grid{
+    display:grid;
+    grid-template-columns:64px repeat(7,minmax(132px,1fr));
+    grid-template-rows:58px repeat(10,60px);
+    min-width:920px;position:relative;
+  }
+  .corner{grid-column:1;grid-row:1;border-bottom:1px solid var(--line-strong);border-right:1px solid var(--line-strong)}
+  .dayhead{grid-row:1;border-bottom:1px solid var(--line-strong);border-right:1px solid var(--line);padding:9px 12px;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .dayhead .dow{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:600}
+  .dayhead .dnum{font-family:'Fraunces',serif;font-size:19px;font-weight:500}
+  .dayhead.today{background:var(--today-tint)}
+  .dayhead.today .dnum{color:var(--accent)}
+  .dayhead.today .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;margin-left:1px;vertical-align:middle}
+
+  .timelbl{grid-column:1;border-right:1px solid var(--line-strong);border-bottom:1px solid var(--line);font-size:11px;color:var(--ink-soft);padding:7px 8px 0 0;text-align:right;font-weight:500;letter-spacing:.02em}
+  .cell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;position:relative;transition:background .12s}
+  .cell:hover{background:rgba(92,122,94,.07)}
+  .cell.todaycol{background:rgba(198,139,60,.05)}
+  .cell.todaycol:hover{background:rgba(198,139,60,.11)}
+  .cell .plus{position:absolute;inset:0;display:grid;place-items:center;color:var(--green);opacity:0;font-size:20px;transition:opacity .12s;pointer-events:none}
+  .cell:hover .plus{opacity:.55}
+
+  /* ---- booking blocks ---- */
+  .daylayer{position:relative;pointer-events:none;z-index:3}
+  .booking{
+    position:absolute;left:2px;right:2px;padding:6px 9px 5px 13px;border-radius:9px;cursor:pointer;overflow:hidden;
+    background:var(--bk-tint);display:flex;flex-direction:column;gap:1px;
+    border:1px solid rgba(31,42,33,.05);transition:transform .1s,box-shadow .1s;pointer-events:auto;
+  }
+  .booking.tiny{padding:2px 9px 2px 13px;justify-content:center}
+  .booking.tiny .client{font-size:12px}
+  .booking::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--bk-spine)}
+  .booking:hover{box-shadow:0 4px 12px rgba(31,42,33,.14);transform:translateY(-1px)}
+  .booking .client{font-weight:600;font-size:13.5px;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .booking .when{font-size:11px;color:var(--ink-soft);font-weight:500}
+  .booking .loc{font-size:11px;color:var(--ink-soft);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .booking .job{font-size:12px;color:var(--ink-soft);line-height:1.3;margin-top:2px;overflow:hidden}
+
+  /* ---- modal ---- */
+  .overlay{position:fixed;inset:0;background:rgba(31,42,33,.34);display:grid;place-items:center;padding:18px;z-index:50}
+  .overlay[hidden]{display:none}
+  .modal{background:#fff;border-radius:18px;width:min(440px,100%);padding:24px;box-shadow:0 24px 60px rgba(31,42,33,.3);max-height:90vh;overflow:auto}
+  .modal h2{font-family:'Fraunces',serif;font-weight:600;font-size:22px;margin:0 0 4px;color:var(--green-deep)}
+  .modal .sub{font-size:13px;color:var(--ink-soft);margin:0 0 18px}
+  .field{display:block;margin-bottom:14px}
+  .field span{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+  .field input,.field textarea,.field select{
+    width:100%;font:inherit;font-size:14px;color:var(--ink);
+    border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--paper);
+  }
+  .field textarea{resize:vertical;min-height:58px}
+  .total-box{font-family:'Fraunces',serif;font-weight:600;font-size:18px;color:var(--green-deep);padding:9px 12px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--paper)}
+  .total-box small{font-family:'Inter',sans-serif;font-weight:500;font-size:11px;color:var(--ink-soft);display:block;margin-top:1px}
+  .field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 2px rgba(92,122,94,.25);background:#fff}
+  .two{display:flex;gap:12px}
+  .two .field{flex:1}
+  .swatches{display:flex;gap:9px;flex-wrap:wrap}
+  .sw{width:34px;height:34px;border-radius:9px;border:2px solid transparent;cursor:pointer;position:relative;background:var(--c)}
+  .sw[aria-pressed="true"]{border-color:var(--ink)}
+  .sw[aria-pressed="true"]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .actions{display:flex;align-items:center;gap:10px;margin-top:6px}
+  .actions .spacer{flex:1}
+  .btn{font:inherit;font-size:14px;font-weight:500;border-radius:10px;padding:10px 16px;cursor:pointer;border:1px solid transparent}
+  .primary{background:var(--green-deep);color:#fff}
+  .primary:hover{background:#26402f}
+  .ghost{background:transparent;color:var(--ink-soft);border-color:var(--line-strong)}
+  .ghost:hover{background:var(--paper)}
+  .danger{background:transparent;color:#a4493a;border-color:transparent;padding-left:6px;padding-right:6px}
+  .danger:hover{color:#7d3429}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:var(--ink-soft);flex-wrap:wrap;gap:8px}
+  .foot-actions{display:flex;gap:16px}
+  .foot button{background:none;border:none;color:var(--ink-soft);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:0}
+  .foot button:hover{color:#a4493a}
+  #storeNote.ok::before{content:"✓ ";color:var(--green)}
+  #storeNote.warn{color:#a4493a;font-weight:600}
+  #storeNote.warn::before{content:"⚠ "}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--green-deep);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:60}
+  .toast.show{opacity:1}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="brand">
+        <svg class="sprig" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 21V8"/><path d="M12 13c-1.8 0-4-1-4.5-3.5C9 9 11 10 12 12c0-2 1-4 3-5-.4 2.6-1.5 4-3 4z"/><path d="M12 8c0-2.2 1.3-4.2 3.5-5C15.2 5.4 14 7.4 12 8z"/></svg>
+        <input id="title" value="My gardening week" spellcheck="false" aria-label="Business name">
+      </div>
+      <div class="tagline">Tap any slot to book a job · drag-free, saves automatically</div>
+    </div>
+    <div class="controls">
+      <div class="summary" id="summary">No jobs yet</div>
+      <button class="today-btn" id="todayBtn">This week</button>
+      <div class="weeknav">
+        <button class="icon" id="prev" aria-label="Previous week">‹</button>
+        <span class="range" id="range">—</span>
+        <button class="icon" id="next" aria-label="Next week">›</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="board"><div class="grid" id="grid"></div></div>
+
+  <div class="foot">
+    <span id="storeNote">Checking save status…</span>
+    <span class="foot-actions">
+      <button id="backupBtn">Backup / Restore</button>
+      <button id="clearBtn">Clear all bookings</button>
+    </span>
+  </div>
+</div>
+
+<div class="overlay" id="backupOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bkTitle">
+    <h2 id="bkTitle">Backup &amp; restore</h2>
+    <p class="sub">Your safety net. Copy this text somewhere safe (a note on your phone, an email to yourself). To restore later, paste it back here and tap Restore.</p>
+    <label class="field"><span>Your data</span><textarea id="backupText" style="min-height:150px;font-family:ui-monospace,monospace;font-size:12px"></textarea></label>
+    <div class="actions">
+      <button class="btn ghost" id="bkSelect">Select all</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="bkClose">Close</button>
+      <button class="btn primary" id="bkRestore">Restore from text</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h2 id="mTitle">Add a job</h2>
+    <p class="sub" id="mSub"></p>
+    <label class="field"><span>Client</span><input id="fClient" placeholder="e.g. Mrs Hughes"></label>
+    <div class="two">
+      <label class="field"><span>Location</span><input id="fLocation" placeholder="e.g. 14 Elm Road"></label>
+      <label class="field"><span>Phone</span><input id="fPhone" type="tel" placeholder="e.g. 07700 900123"></label>
+    </div>
+    <label class="field"><span>What's the job?</span><textarea id="fNote" placeholder="e.g. Mow lawns, trim front hedge"></textarea></label>
+    <div class="two">
+      <label class="field"><span>From</span><select id="fStart"></select></label>
+      <label class="field"><span>To</span><select id="fEnd"></select></label>
+    </div>
+    <div class="two rate-row">
+      <label class="field"><span>Hourly rate (£)</span><input id="fRate" type="number" min="0" step="0.5" inputmode="decimal" placeholder="0"></label>
+      <div class="field"><span>Total pay</span><div class="total-box" id="fTotal">—</div></div>
+    </div>
+    <label class="field"><span>Tag</span><div class="swatches" id="fColours"></div></label>
+    <div class="actions">
+      <button class="btn danger" id="bDelete">Remove</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="bCancel">Cancel</button>
+      <button class="btn primary" id="bSave">Save job</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORE_KEY = 'gardening-planner-v1';
+const START_HOUR = 8, END_HOUR = 18;            // 8 AM .. 6 PM
+const ROW_H = 60;                               // px per hour row (matches CSS)
+const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COLOURS = {
+  leaf:{spine:'#5C7A5E',tint:'#E7EEE4',sw:'#5C7A5E'},
+  clay:{spine:'#C0764A',tint:'#F4E4D8',sw:'#C0764A'},
+  bloom:{spine:'#8E7CA8',tint:'#ECE6F1',sw:'#8E7CA8'},
+  sky:{spine:'#6E93A6',tint:'#DEEAEF',sw:'#6E93A6'},
+  sun:{spine:'#C9A227',tint:'#F4ECCF',sw:'#C9A227'},
+};
+const COLOUR_KEYS = Object.keys(COLOURS);
+
+/* Your current bookings (22–28 Jun 2026) — loaded once on first open, then it
+   auto-saves your edits. Replace via Backup / Restore any time. */
+const SEED = [
+  {id:'s1',date:'2026-06-22',client:'Dave',location:'Park Cottage, RH',phone:'FBM',note:'',rate:20,start:9,end:15,colour:'clay'},
+  {id:'s2',date:'2026-06-23',client:'Vic',location:'White Canons',phone:'WhatsApp',note:'',rate:15,start:9,end:17,colour:'leaf'},
+  {id:'s3',date:'2026-06-24',client:'Rachel',location:'Crowell',phone:'Gay Street',note:'',rate:15,start:8,end:12,colour:'leaf'},
+  {id:'s4',date:'2026-06-24',client:'Sue',location:'2 Pond Rise',phone:'',note:'',rate:15,start:13,end:15,colour:'leaf'},
+  {id:'s5',date:'2026-06-25',client:'Tom Mowing',location:'Ford Road Arundel',phone:'WhatsApp',note:'7:30AM',rate:15,start:8.5,end:16.5,colour:'leaf'},
+  {id:'s6',date:'2026-06-26',client:'Martin',location:'Pond Trail, Black',phone:'Msg',note:'',rate:15,start:9,end:17,colour:'leaf'},
+  {id:'s7',date:'2026-06-27',client:'Will',location:'Christmas Cottage',phone:'Whatsapp',note:'',rate:15,start:13,end:17,colour:'leaf'},
+  {id:'s8',date:'2026-06-28',client:'Pam',location:'5 Shermanbury',phone:'Msg',note:'Garage',rate:15,start:8,end:12,colour:'clay'},
+  {id:'s9',date:'2026-06-28',client:"Susan (Sarah's)",location:'44 Elmleigh',phone:'Msg',note:'Mowing',rate:15,start:14,end:16,colour:'leaf'},
+];
+
+let data = {name:'My gardening week', bookings:[]};
+let currentMonday = getMonday(new Date());
+let editingId = null;
+let pickedColour = 'leaf';
+
+/* ---------- date helpers ---------- */
+function getMonday(d){const x=new Date(d);x.setHours(0,0,0,0);const w=x.getDay();x.setDate(x.getDate()+(w===0?-6:1-w));return x;}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function isToday(d){return keyOf(d)===keyOf(new Date());}
+function hourLabel(h){const hr=Math.floor(h),half=h%1!==0,disp=(hr%12===0)?12:hr%12;return disp+(half?':30':'')+' '+(hr>=12?'PM':'AM');}
+function money(n){if(!n)return '0';return Number.isInteger(n)?String(n):n.toFixed(2);}
+function fmtRange(mon){
+  const sun=addDays(mon,6),y=sun.getFullYear();
+  if(mon.getMonth()===sun.getMonth())return mon.getDate()+'–'+sun.getDate()+' '+MON[sun.getMonth()]+' '+y;
+  if(mon.getFullYear()===sun.getFullYear())return mon.getDate()+' '+MON[mon.getMonth()]+' – '+sun.getDate()+' '+MON[sun.getMonth()]+' '+y;
+  return mon.getDate()+' '+MON[mon.getMonth()]+' '+mon.getFullYear()+' – '+sun.getDate()+' '+MON[sun.getMonth()]+' '+y;
+}
+
+/* ---------- storage (localStorage — works in any browser) ---------- */
+let storageOn=false;
+function storageAvailable(){
+  try{const k='__t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}
+  catch(e){return false;}
+}
+async function load(){
+  const note=document.getElementById('storeNote');
+  if(!storageAvailable()){
+    storageOn=false;
+    note.className='warn';
+    note.textContent='Auto-save is off (private browsing?) — use Backup to keep your data.';
+    return;
+  }
+  storageOn=true;
+  note.className='ok';
+  note.textContent='Saving automatically on this device.';
+  const raw=localStorage.getItem(STORE_KEY);
+  if(raw){
+    try{const p=JSON.parse(raw);data={name:p.name||'My gardening week',bookings:Array.isArray(p.bookings)?p.bookings:[]};}
+    catch(e){/* corrupt — keep defaults */}
+  }else{
+    // first run on this device: start with the bookings you already had
+    data={name:'My gardening week',bookings:SEED.map(b=>({...b}))};
+    persist();
+  }
+}
+async function persist(){
+  if(!storageOn)return false;
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(data));return true;}
+  catch(e){return false;}
+}
+
+/* ---------- render ---------- */
+function render(){
+  document.getElementById('range').textContent=fmtRange(currentMonday);
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  const days=[...Array(7)].map((_,i)=>addDays(currentMonday,i));
+
+  const corner=document.createElement('div');corner.className='corner';grid.appendChild(corner);
+  days.forEach((d,i)=>{
+    const h=document.createElement('div');h.className='dayhead'+(isToday(d)?' today':'');
+    h.style.gridColumn=(i+2);h.style.gridRow=1;
+    h.innerHTML='<span class="dow">'+DOW[i]+'</span><span class="dnum">'+d.getDate()+(isToday(d)?' <span class="dot"></span>':'')+'</span>';
+    grid.appendChild(h);
+  });
+  for(let h=START_HOUR;h<END_HOUR;h++){
+    const t=document.createElement('div');t.className='timelbl';
+    t.style.gridColumn=1;t.style.gridRow=(h-START_HOUR+2);t.textContent=hourLabel(h);
+    grid.appendChild(t);
+  }
+  days.forEach((d,i)=>{
+    const tcol=isToday(d);
+    for(let h=START_HOUR;h<END_HOUR;h++){
+      const c=document.createElement('div');c.className='cell'+(tcol?' todaycol':'');
+      c.style.gridColumn=(i+2);c.style.gridRow=(h-START_HOUR+2);
+      c.dataset.date=keyOf(d);c.dataset.hour=h;
+      c.innerHTML='<span class="plus">＋</span>';
+      grid.appendChild(c);
+    }
+  });
+
+  const layers=[];
+  days.forEach((d,i)=>{
+    const ov=document.createElement('div');ov.className='daylayer';
+    ov.style.gridColumn=(i+2);ov.style.gridRow='2 / 12';
+    grid.appendChild(ov);layers[i]=ov;
+  });
+
+  const visible=new Set(days.map(keyOf));
+  let jobs=0,hours=0,earnings=0;
+  data.bookings.filter(b=>visible.has(b.date)).forEach(b=>{
+    const idx=days.findIndex(d=>keyOf(d)===b.date);if(idx<0)return;
+    const s=Math.max(START_HOUR,b.start),e=Math.min(END_HOUR,b.end);if(e<=s)return;
+    const dur=b.end-b.start, pay=(b.rate||0)*dur;
+    jobs++;hours+=dur;earnings+=pay;
+    const col=COLOURS[b.colour]||COLOURS.leaf;
+    const el=document.createElement('div');el.className='booking'+(dur<=0.5?' tiny':'');
+    el.style.top=((s-START_HOUR)*ROW_H+1)+'px';
+    el.style.height=((e-s)*ROW_H-3)+'px';
+    el.style.setProperty('--bk-spine',col.spine);el.style.setProperty('--bk-tint',col.tint);
+    el.dataset.id=b.id;
+    el.innerHTML='<span class="client">'+esc(b.client||'Job')+'</span>'+
+      '<span class="when">'+hourLabel(b.start)+' – '+hourLabel(b.end)+(pay?' · <b>£'+money(pay)+'</b>':'')+'</span>'+
+      (b.location?'<span class="loc">📍 '+esc(b.location)+'</span>':'')+
+      (b.phone?'<span class="loc">📞 '+esc(b.phone)+'</span>':'')+
+      (b.note?'<span class="job">'+esc(b.note)+'</span>':'');
+    layers[idx].appendChild(el);
+  });
+
+  const sum=document.getElementById('summary');
+  sum.innerHTML=jobs?('<b>'+jobs+'</b> job'+(jobs>1?'s':'')+' · <b>'+hours+'</b> hr'+(hours>1?'s':'')+(earnings?' · <b>£'+money(earnings)+'</b>':'')):'No jobs this week';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- modal ---------- */
+function buildTimeOptions(){
+  const ss=document.getElementById('fStart');
+  ss.innerHTML='';for(let h=START_HOUR;h<END_HOUR;h+=0.5)ss.add(new Option(hourLabel(h),h));
+}
+function refreshEndOptions(start){
+  const es=document.getElementById('fEnd'),prev=parseFloat(es.value);es.innerHTML='';
+  for(let h=start+0.5;h<=END_HOUR;h+=0.5)es.add(new Option(hourLabel(h),h));
+  es.value=(prev>start&&prev<=END_HOUR)?prev:Math.min(start+1,END_HOUR);
+}
+function updateTotal(){
+  const rate=parseFloat(document.getElementById('fRate').value)||0;
+  const start=+document.getElementById('fStart').value;
+  const end=+document.getElementById('fEnd').value;
+  const hrs=Math.max(0,end-start);
+  const box=document.getElementById('fTotal');
+  if(rate&&hrs){box.innerHTML='£'+money(rate*hrs)+'<small>'+hrs+' hr'+(hrs!==1?'s':'')+' × £'+money(rate)+'</small>';}
+  else{box.textContent='—';}
+}
+function renderSwatches(){
+  const box=document.getElementById('fColours');box.innerHTML='';
+  COLOUR_KEYS.forEach(k=>{
+    const b=document.createElement('button');b.type='button';b.className='sw';
+    b.style.setProperty('--c',COLOURS[k].sw);b.setAttribute('aria-pressed',k===pickedColour);
+    b.setAttribute('aria-label',k);b.onclick=()=>{pickedColour=k;[...box.children].forEach(c=>c.setAttribute('aria-pressed',false));b.setAttribute('aria-pressed',true);};
+    box.appendChild(b);
+  });
+}
+function openNew(date,hour){
+  editingId=null;pickedColour='leaf';
+  document.getElementById('mTitle').textContent='Add a job';
+  const d=new Date(date+'T00:00:00');
+  document.getElementById('mSub').textContent=DOW[(d.getDay()+6)%7]+' '+d.getDate()+' '+MON[d.getMonth()];
+  document.getElementById('fClient').value='';
+  document.getElementById('fLocation').value='';
+  document.getElementById('fPhone').value='';
+  document.getElementById('fNote').value='';
+  document.getElementById('fRate').value='';
+  document.getElementById('fStart').value=hour;
+  refreshEndOptions(hour);
+  updateTotal();
+  document.getElementById('bDelete').style.display='none';
+  renderSwatches();openModal(date);
+}
+function openEdit(b){
+  editingId=b.id;pickedColour=b.colour||'leaf';
+  document.getElementById('mTitle').textContent='Edit job';
+  const d=new Date(b.date+'T00:00:00');
+  document.getElementById('mSub').textContent=DOW[(d.getDay()+6)%7]+' '+d.getDate()+' '+MON[d.getMonth()];
+  document.getElementById('fClient').value=b.client||'';
+  document.getElementById('fLocation').value=b.location||'';
+  document.getElementById('fPhone').value=b.phone||'';
+  document.getElementById('fNote').value=b.note||'';
+  document.getElementById('fRate').value=b.rate||'';
+  document.getElementById('fStart').value=b.start;
+  refreshEndOptions(b.start);document.getElementById('fEnd').value=b.end;
+  updateTotal();
+  document.getElementById('bDelete').style.display='inline-block';
+  renderSwatches();openModal(b.date);
+}
+let modalDate=null;
+function openModal(date){modalDate=date;document.getElementById('overlay').hidden=false;setTimeout(()=>document.getElementById('fClient').focus(),30);}
+function closeModal(){document.getElementById('overlay').hidden=true;editingId=null;}
+
+async function save(){
+  const client=document.getElementById('fClient').value.trim();
+  const location=document.getElementById('fLocation').value.trim();
+  const phone=document.getElementById('fPhone').value.trim();
+  const note=document.getElementById('fNote').value.trim();
+  const rate=parseFloat(document.getElementById('fRate').value)||0;
+  const start=+document.getElementById('fStart').value;
+  const end=+document.getElementById('fEnd').value;
+  if(!client&&!note&&!location){toast('Add a client, location or job note');return;}
+  if(editingId){
+    const b=data.bookings.find(x=>x.id===editingId);
+    if(b){b.client=client;b.location=location;b.phone=phone;b.note=note;b.rate=rate;b.start=start;b.end=end;b.colour=pickedColour;}
+  }else{
+    data.bookings.push({id:'b'+Date.now()+Math.random().toString(36).slice(2,6),date:modalDate,client,location,phone,note,rate,start,end,colour:pickedColour});
+  }
+  closeModal();render();const ok=await persist();toast(ok?'Saved':'Saved here only — tap Backup to keep it');
+}
+async function remove(){
+  if(!editingId)return;
+  data.bookings=data.bookings.filter(x=>x.id!==editingId);
+  closeModal();render();await persist();toast('Removed');
+}
+
+let toastT;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1800);}
+
+/* ---------- wiring ---------- */
+document.getElementById('grid').addEventListener('click',e=>{
+  const bk=e.target.closest('.booking');
+  if(bk){const b=data.bookings.find(x=>x.id===bk.dataset.id);if(b)openEdit(b);return;}
+  const cell=e.target.closest('.cell');
+  if(cell){const h=parseFloat(cell.dataset.hour);openNew(cell.dataset.date,e.offsetY>ROW_H/2?h+0.5:h);}
+});
+document.getElementById('prev').onclick=()=>{currentMonday=addDays(currentMonday,-7);render();};
+document.getElementById('next').onclick=()=>{currentMonday=addDays(currentMonday,7);render();};
+document.getElementById('todayBtn').onclick=()=>{currentMonday=getMonday(new Date());render();};
+document.getElementById('fStart').onchange=e=>{refreshEndOptions(+e.target.value);updateTotal();};
+document.getElementById('fEnd').onchange=updateTotal;
+document.getElementById('fRate').addEventListener('input',updateTotal);
+document.getElementById('bSave').onclick=save;
+document.getElementById('bDelete').onclick=remove;
+document.getElementById('bCancel').onclick=closeModal;
+document.getElementById('overlay').addEventListener('click',e=>{if(e.target.id==='overlay')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('overlay').hidden)closeModal();});
+const titleEl=document.getElementById('title');
+titleEl.value=data.name;
+titleEl.addEventListener('change',async()=>{data.name=titleEl.value.trim()||'My gardening week';await persist();});
+titleEl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();titleEl.blur();}});
+document.getElementById('clearBtn').onclick=async()=>{
+  if(!data.bookings.length){toast('Nothing to clear');return;}
+  if(confirm('Remove all '+data.bookings.length+' bookings? This cannot be undone.')){data.bookings=[];render();await persist();toast('All bookings cleared');}
+};
+
+/* ---------- backup / restore ---------- */
+const bkOverlay=document.getElementById('backupOverlay');
+document.getElementById('backupBtn').onclick=()=>{
+  document.getElementById('backupText').value=JSON.stringify(data,null,2);
+  bkOverlay.hidden=false;
+};
+document.getElementById('bkClose').onclick=()=>{bkOverlay.hidden=true;};
+document.getElementById('bkSelect').onclick=()=>{const t=document.getElementById('backupText');t.focus();t.select();try{document.execCommand('copy');toast('Copied — paste it somewhere safe');}catch(e){toast('Selected — now copy it');}};
+document.getElementById('bkRestore').onclick=async()=>{
+  let parsed;
+  try{parsed=JSON.parse(document.getElementById('backupText').value);}
+  catch(e){toast('That text isn\u2019t valid backup data');return;}
+  if(!parsed||!Array.isArray(parsed.bookings)){toast('No bookings found in that text');return;}
+  if(data.bookings.length && !confirm('This will replace your current '+data.bookings.length+' booking(s) with the backup. Continue?'))return;
+  data={name:parsed.name||'My gardening week',bookings:parsed.bookings};
+  titleEl.value=data.name;render();await persist();
+  bkOverlay.hidden=true;toast('Restored '+data.bookings.length+' booking(s)');
+};
+bkOverlay.addEventListener('click',e=>{if(e.target.id==='backupOverlay')bkOverlay.hidden=true;});
+
+/* ---------- init ---------- */
+(async function(){
+  buildTimeOptions();
+  await load();
+  titleEl.value=data.name;
+  render();
+})();
+</script>
