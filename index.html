@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -161,9 +162,25 @@
   <div class="foot">
     <span id="storeNote">Checking save status…</span>
     <span class="foot-actions">
+      <button id="syncBtn">Calendar sync</button>
       <button id="backupBtn">Backup / Restore</button>
       <button id="clearBtn">Clear all bookings</button>
     </span>
+  </div>
+</div>
+
+<div class="overlay" id="calOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+    <h2 id="calTitle">Sync to your calendar</h2>
+    <p class="sub">Subscribe once and your jobs appear in the Apple (or Google) Calendar app, refreshing automatically. It's a live feed — edit a job here and the calendar updates within the hour.</p>
+    <label class="field"><span>Your calendar feed link</span><input id="calUrl" readonly></label>
+    <div class="actions">
+      <button class="btn primary" id="calAdd">Add to Apple Calendar</button>
+      <button class="btn ghost" id="calCopy">Copy link</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="calClose">Close</button>
+    </div>
+    <p class="sub" id="calHint" style="margin-top:14px"></p>
   </div>
 </div>
 
@@ -212,7 +229,15 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const STORE_KEY = 'gardening-planner-v1';
+const CACHE_KEY = 'gardening-planner-v2';   // local offline cache (was v1)
+
+/* ===================== CLOUD SYNC — paste your Worker details here =====================
+   Leave as-is to keep the old per-device behaviour. Fill both in to sync everywhere. */
+const CLOUD = {
+  url:      'https://garden-sync.sebbentley1.workers.dev',   // your Worker URL, no trailing slash
+  writeKey: 'g4rd3n-Kx7mP2qL9vT',                            // matches WRITE_KEY in the Worker
+};
+/* ===================================================================================== */
 const START_HOUR = 8, END_HOUR = 18;            // 8 AM .. 6 PM
 const ROW_H = 60;                               // px per hour row (matches CSS)
 const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -259,38 +284,105 @@ function fmtRange(mon){
   return mon.getDate()+' '+MON[mon.getMonth()]+' '+mon.getFullYear()+' – '+sun.getDate()+' '+MON[sun.getMonth()]+' '+y;
 }
 
-/* ---------- storage (localStorage — works in any browser) ---------- */
-let storageOn=false;
+/* ---------- storage: cloud-first, with offline cache ---------- */
+let storageOn=false, cloudOK=false, pushTimer=null, pulling=false;
+
 function storageAvailable(){
   try{const k='__t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}
   catch(e){return false;}
 }
-async function load(){
+function cloudConfigured(){
+  return CLOUD.url && CLOUD.writeKey && !/CHANGE-ME/.test(CLOUD.url) && !/CHANGE-ME/.test(CLOUD.writeKey);
+}
+function setStatus(state,msg){
   const note=document.getElementById('storeNote');
-  if(!storageAvailable()){
-    storageOn=false;
-    note.className='warn';
-    note.textContent='Auto-save is off (private browsing?) — use Backup to keep your data.';
+  if(note){note.className=state;note.textContent=msg;}
+}
+function readCache(){
+  for(const key of [CACHE_KEY,'gardening-planner-v1']){   // v1 = migrate old saved data
+    try{const raw=localStorage.getItem(key);
+      if(raw){const p=JSON.parse(raw);
+        if(p&&Array.isArray(p.bookings))return {name:p.name||'My gardening week',bookings:p.bookings};}}
+    catch(e){}
+  }
+  return null;
+}
+function writeCache(){
+  if(!storageOn)return;
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify(data));}catch(e){}
+}
+function freshSeed(){return {name:'My gardening week',bookings:SEED.map(b=>({...b}))};}
+
+async function cloudGet(){
+  const r=await fetch(CLOUD.url+'/data',{cache:'no-store'});
+  if(r.status===204)return null;                 // cloud not initialised yet
+  if(!r.ok)throw new Error('GET '+r.status);
+  const p=await r.json();
+  return {name:p.name||'My gardening week',bookings:Array.isArray(p.bookings)?p.bookings:[]};
+}
+async function cloudPut(){
+  const r=await fetch(CLOUD.url+'/data',{method:'PUT',
+    headers:{'content-type':'application/json','x-write-key':CLOUD.writeKey},
+    body:JSON.stringify(data)});
+  if(!r.ok)throw new Error('PUT '+r.status);
+}
+
+async function load(){
+  storageOn=storageAvailable();
+  if(!cloudConfigured()){
+    data=readCache()||freshSeed(); writeCache();
+    setStatus(storageOn?'ok':'warn',
+      storageOn?'Saving on this device only — add cloud sync to share across devices.'
+               :'Auto-save is off (private browsing?) — use Backup to keep your data.');
     return;
   }
-  storageOn=true;
-  note.className='ok';
-  note.textContent='Saving automatically on this device.';
-  const raw=localStorage.getItem(STORE_KEY);
-  if(raw){
-    try{const p=JSON.parse(raw);data={name:p.name||'My gardening week',bookings:Array.isArray(p.bookings)?p.bookings:[]};}
-    catch(e){/* corrupt — keep defaults */}
-  }else{
-    // first run on this device: start with the bookings you already had
-    data={name:'My gardening week',bookings:SEED.map(b=>({...b}))};
-    persist();
+  setStatus('','Connecting…');
+  try{
+    const remote=await cloudGet();
+    if(remote){ data=remote; }                   // cloud is the source of truth
+    else{ data=readCache()||freshSeed(); await cloudPut(); }  // seed empty cloud once
+    cloudOK=true; writeCache();
+    setStatus('ok','Synced across your devices.');
+  }catch(e){
+    cloudOK=false;
+    data=readCache()||freshSeed();
+    setStatus('warn','Offline — showing this device\u2019s copy. Changes sync when you reconnect.');
   }
 }
+
 async function persist(){
-  if(!storageOn)return false;
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(data));return true;}
-  catch(e){return false;}
+  writeCache();                                   // instant local save
+  if(!cloudConfigured())return storageOn;
+  clearTimeout(pushTimer);
+  return await new Promise(res=>{
+    pushTimer=setTimeout(async()=>{
+      try{setStatus('','Saving…');await cloudPut();cloudOK=true;
+          setStatus('ok','Synced across your devices.');res(true);}
+      catch(e){cloudOK=false;
+          setStatus('warn','Saved on this device — will sync when back online.');res(false);}
+    },400);
+  });
 }
+
+/* pull the latest when you return to the tab (e.g. swapping phone <-> laptop) */
+async function refreshFromCloud(){
+  if(!cloudConfigured()||pulling)return;
+  const ov=document.getElementById('overlay');
+  if(ov&&!ov.hidden)return;                        // don't clobber an open edit
+  pulling=true;
+  try{
+    const remote=await cloudGet();
+    if(remote&&JSON.stringify(remote)!==JSON.stringify(data)){
+      data=remote; writeCache();
+      const t=document.getElementById('title'); if(t)t.value=data.name;
+      render();
+    }
+    cloudOK=true; setStatus('ok','Synced across your devices.');
+  }catch(e){/* keep local copy */}
+  finally{pulling=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromCloud();});
+window.addEventListener('online',()=>{persist();refreshFromCloud();});
 
 /* ---------- render ---------- */
 function render(){
@@ -491,6 +583,23 @@ document.getElementById('bkRestore').onclick=async()=>{
   bkOverlay.hidden=true;toast('Restored '+data.bookings.length+' booking(s)');
 };
 bkOverlay.addEventListener('click',e=>{if(e.target.id==='backupOverlay')bkOverlay.hidden=true;});
+
+/* ---------- calendar sync ---------- */
+const calOverlay=document.getElementById('calOverlay');
+function feedHttps(){return CLOUD.url.replace(/\/+$/,'')+'/calendar.ics';}
+function feedWebcal(){return feedHttps().replace(/^https?:\/\//,'webcal://');}
+document.getElementById('syncBtn').onclick=()=>{
+  if(!cloudConfigured()){toast('Add your Worker details in the file first');return;}
+  document.getElementById('calUrl').value=feedHttps();
+  document.getElementById('calHint').innerHTML='On iPhone: tap <b>Add to Apple Calendar</b> and confirm. '+
+    'On Mac: Calendar \u2192 File \u2192 New Calendar Subscription, paste the link, set Auto-refresh to <b>Every hour</b>.';
+  calOverlay.hidden=false;
+};
+document.getElementById('calClose').onclick=()=>{calOverlay.hidden=true;};
+document.getElementById('calAdd').onclick=()=>{location.href=feedWebcal();};
+document.getElementById('calCopy').onclick=()=>{const t=document.getElementById('calUrl');t.focus();t.select();
+  try{document.execCommand('copy');toast('Link copied');}catch(e){toast('Selected — now copy it');}};
+calOverlay.addEventListener('click',e=>{if(e.target.id==='calOverlay')calOverlay.hidden=true;});
 
 /* ---------- init ---------- */
 (async function(){
